@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Affiches avec QR codes</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eef2ff;color:#1e1b4b}
+.bar{padding:16px;background:#fff;border-bottom:1px solid #c7d2fe}
+.bar input{width:100%;padding:10px;font:inherit;border:2px solid #c7d2fe;border-radius:10px;margin:6px 0}
+.bar button{padding:10px 16px;font:inherit;font-weight:700;border:0;border-radius:10px;background:#4f46e5;color:#fff;cursor:pointer}
+.warn{color:#b45309;font-size:14px}
+.affiche{background:#fff;margin:16px auto;max-width:600px;min-height:780px;padding:32px;text-align:center;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;break-after:page;page-break-after:always}
+.affiche .e{font-size:90px;line-height:1}
+.affiche h1{margin:8px 0;font-size:34px}
+.affiche .n{font-size:22px;font-weight:700;color:#4f46e5}
+.affiche .qr{padding:14px;border:4px solid #4f46e5;border-radius:18px}
+.affiche .qr img{display:block}
+.affiche .scan{font-size:22px;font-weight:700}
+.dl{font-size:13px;color:#4f46e5}
+@media print{
+  .bar,.dl{display:none}
+  body{background:#fff}
+  .affiche{margin:0;max-width:none;width:100%;height:100vh;min-height:0;border-radius:0}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Adresse du site (celle de GitHub Pages)</b>
+  <input id="base" type="text" placeholder="https://monpseudo.github.io/parcours-ifsi/">
+  <div id="warn" class="warn"></div>
+  <button onclick="window.print()">🖨 Imprimer / enregistrer en PDF</button>
+</div>
+<div id="out"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="questions.js"></script>
+<script>
+const baseEl = document.getElementById('base');
+baseEl.value = location.origin.startsWith('http') ? location.origin + location.pathname.replace(/[^/]*$/, '') : '';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function build(){
+  let base = baseEl.value.trim();
+  const out = document.getElementById('out'), warn = document.getElementById('warn');
+  out.innerHTML = '';
+  if(!/^https?:\/\//.test(base)){ warn.textContent = 'Saisis l\'adresse publique du site pour générer des QR codes valides.'; return; }
+  warn.textContent = /localhost|127\.0\.0\.1|192\.168/.test(base) ? '⚠ Cette adresse n\'est pas accessible depuis les téléphones des élèves.' : '';
+  if(!base.endsWith('/')) base += '/';
+  Object.entries(window.PARCOURS).forEach(([k, th]) => {
+    th.questions.forEach(q => {
+      const url = base + 'index.html?t=' + encodeURIComponent(k) + '&q=' + q.id;
+      const sec = document.createElement('section'); sec.className = 'affiche';
+      sec.innerHTML = `<div><div class="e">${th.emoji}</div><h1>${esc(th.titre)}</h1>
+        <div class="n">Affiche n°${q.id} sur ${th.questions.length}</div></div>
+        <div><div class="qr"></div><a class="dl" download="QR-${esc(k)}-${q.id}.png">⬇ Télécharger le QR (PNG)</a></div>
+        <div class="scan">📱 Scanne pour répondre à la question</div>`;
+      out.appendChild(sec);
+      const box = sec.querySelector('.qr');
+      new QRCode(box, { text: url, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M });
+      setTimeout(() => { const c = box.querySelector('canvas'); if(c) sec.querySelector('.dl').href = c.toDataURL('image/png'); }, 200);
+    });
+  });
+}
+baseEl.addEventListener('input', build); build();
+</script>
+</body>
+</html>
